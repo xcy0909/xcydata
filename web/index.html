@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>StoryCanvas · AI 互动漫画工坊</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23191712'/%3E%3Crect x='6' y='6' width='9' height='9' fill='%23f6f1e6'/%3E%3Crect x='17' y='6' width='9' height='9' fill='%23c2452f'/%3E%3Crect x='6' y='17' width='9' height='9' fill='%23c2452f'/%3E%3Crect x='17' y='17' width='9' height='9' fill='%23f6f1e6'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/web/style.css" />
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark">SC</span>
+    <div class="brand-text">
+      <strong>StoryCanvas</strong>
+      <small>AI 互动漫画工坊</small>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span id="modeBadge" class="badge badge-demo">离线演示</span>
+    <button id="btnSettings" class="ghost-btn" type="button">接入模型</button>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <p class="eyebrow">输入一个主题 · 产出四格漫画 · 还可以选一条分支</p>
+    <h1>把一个念头，画成<em>四格</em>。</h1>
+    <div class="composer">
+      <textarea id="themeInput" rows="2" placeholder="例：深夜末班地铁上，一只流浪猫跟着女孩上了车，它看起来知道些什么。"></textarea>
+      <div class="composer-row">
+        <div class="styles" id="styleChips"></div>
+        <div class="composer-actions">
+          <label class="switch" title="开启后，角色外观会冻结成设定卡，逐字注入每一格">
+            <input type="checkbox" id="cardToggle" checked />
+            <span class="track"><span class="knob"></span></span>
+            <span class="switch-label">角色设定卡</span>
+          </label>
+          <button id="btnGenerate" class="primary-btn" type="button">
+            <span class="btn-text">生成分镜</span>
+            <span class="spinner" hidden></span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="quick" id="quickThemes"></div>
+  </div>
+</section>
+
+<main class="layout">
+  <section class="stage" id="stage">
+    <div class="empty" id="emptyState">
+      <div class="empty-frame">
+        <div class="empty-grid">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <p>四个格子，等你填。</p>
+        <small>没有 API Key？点上方「接入模型」，或者直接看内置的两个短故事。</small>
+        <button id="btnDemo" class="line-btn" type="button">载入演示短故事</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="rail" id="rail">
+    <div class="rail-block">
+      <h3>剧情摘要 <span class="tag">滚动记忆</span></h3>
+      <p class="summary" id="summaryBox">尚未生成。摘要会在每格确定后累积，续写分支时作为唯一长期上下文注入。</p>
+    </div>
+    <div class="rail-block">
+      <h3>角色设定卡 <span class="tag" id="cardCount">0</span></h3>
+      <div id="cardList" class="card-list">
+        <p class="hint">开启设定卡后，角色的面部、发型、服装、色板会被冻结成英文描述，逐字复用到每一格。</p>
+      </div>
+    </div>
+    <div class="rail-block rail-meta">
+      <div class="meta-row"><span>模式</span><b id="metaMode">—</b></div>
+      <div class="meta-row"><span>画风</span><b id="metaStyle">—</b></div>
+      <div class="meta-row"><span>格数</span><b id="metaPanels">—</b></div>
+    </div>
+  </aside>
+</main>
+
+<!-- 设置弹窗 -->
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal-card">
+    <header>
+      <h2>接入模型</h2>
+      <button class="icon-btn" data-close type="button">×</button>
+    </header>
+    <p class="modal-note">支持任何 OpenAI 兼容接口（DeepSeek、通义千问、智谱、各类中转站）。Key 只保存在本机 <code>config.json</code>，不经第三方。</p>
+    <label class="field"><span>Base URL</span><input id="cfgBaseUrl" placeholder="https://api.deepseek.com/v1" /></label>
+    <label class="field"><span>API Key</span><input id="cfgApiKey" type="password" placeholder="sk-..." /></label>
+    <div class="field-row">
+      <label class="field"><span>文本模型</span><input id="cfgChatModel" placeholder="deepseek-chat" /></label>
+      <label class="field"><span>图像模型</span><input id="cfgImageModel" placeholder="gpt-image-1" /></label>
+    </div>
+    <div class="modal-actions">
+      <button class="line-btn" id="btnTest" type="button">测试连通</button>
+      <button class="primary-btn" id="btnSaveCfg" type="button">保存</button>
+    </div>
+    <p class="test-result" id="testResult"></p>
+  </div>
+</div>
+
+<!-- Prompt 检查器 -->
+<div class="modal" id="promptModal" hidden>
+  <div class="modal-card wide">
+    <header>
+      <h2>编译后的画面提示词</h2>
+      <button class="icon-btn" data-close type="button">×</button>
+    </header>
+    <p class="modal-note">风格锁 + 角色锁 + 镜头 + 场景，一次性组装。角色锁部分逐字复用，是人物不跑偏的根本原因。</p>
+    <pre id="promptText" class="prompt-box"></pre>
+  </div>
+</div>
+
+<script src="/web/app.js"></script>
+</body>
+</html>

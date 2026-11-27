@@ -1,0 +1,8 @@
+{
+  "baseUrl": "https://api.openai.com/v1",
+  "apiKey": "",
+  "chatModel": "gpt-4o-mini",
+  "imageModel": "gpt-image-1",
+  "imageSize": "1024x1024",
+  "port": 8777
+}
